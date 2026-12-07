@@ -1,0 +1,10 @@
+**/__pycache__
+.vscode
+.venv
+slurm_out
+config.yaml
+sockets
+ignore
+.secrets/*
+!.secrets/*.example
+.coverage

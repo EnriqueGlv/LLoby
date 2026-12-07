@@ -1,0 +1,75 @@
+# Application (uvicorn config)
+##############################
+
+application:
+  host: "0.0.0.0"
+  port: 11435
+  routes_kind: "openai"
+  ssl-certfile: "" # "" or no option means no certificate 
+  ssl-keyfile: ""
+
+logging:
+  level: "debug"
+  route_prefix_filter:
+    - "/status"
+    - "/api/show"
+
+security:
+  use_owui_creds: false
+  owui_token_file: ".secrets/owui.tok"
+  enable_token_auth: false
+  token_verif_cmd: "bash verif_tok.sh"
+
+# Slurm workers
+##############################
+
+# parameters with a default value can be ommited in slurm-workers 
+slurm_defaults:
+  job_name: "LL-dev"
+  port: 8080
+  partition: "PARTITION_NAME"
+  out_dir: "slurm_out"
+  socket_dir: "sockets"
+  timeout: 10
+  # Verify SSH host keys using the user's known_hosts file (recommended).
+  ssh_strict_host_key_checking: true
+  # nb of requests required to start another worker
+  # (soft max: during startup time of new node, worker still accepts requests)
+  max_requests: 10
+  # the lower the number the higher the priority when: 
+  #   (1) chosing which worker to start
+  #   (2) which worker to route a request to
+  # equal numbers result in: round-robin
+  priority: 0
+
+# configure each worker (or group of workers) individually
+slurm_workers:
+  
+  # 1st group of workers
+  n4090:
+    job_name: "job1"
+    port: 8080
+    partition: "part1"
+    out_dir: "slurm_out"
+    timeout: 10
+    workers: [worker1-NV, worker2-NV]
+    commands:
+      - module load apptainer
+      - apptainer exec --nv --bind path/to/ai-models:/root/ai-models --env LD_LIBRARY_PATH=/app path/to/llamacpp-cuda.sif /app/llama-server --models-dir /root/ai-models/ --no-mmproj --models-max 1
+
+  # 2nd group of workers
+  a7900:
+    job_name: "job2"
+    workers: [worker3-AMD, worker4-AMD]
+    commands:
+      - module load apptainer
+      - apptainer exec --rocm --bind path/to/ai-models:/root/.cache/huggingface --env HIP_VISIBLE_DEVICES=0 --env LD_LIBRARY_PATH=/app path/to/llamacpp-rocm.sif /app/llama-server --models-dir /root/ai-models/ --no-mmproj --models-max 1
+
+  # Add groups:
+  # [group-name]:
+  #   [optionnal parameters]: value
+  #   workers: ["slurm worker 1", "slurm worker 2" ...]
+  #   commands:
+  #     - command 1
+  #     - command 2
+  #     - ...

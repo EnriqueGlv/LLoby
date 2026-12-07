@@ -1,0 +1,30 @@
+[project]
+name = "LLoby"
+version = "0.3.0"
+description = "A lightweight LLM inference orchestrator for SLURM-managed GPU clusters."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.135.2",
+    "httpx>=0.28.1",
+    "pyyaml>=6.0.3",
+    "uvicorn>=0.42.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.4,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "server"
+module-root = "src"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]

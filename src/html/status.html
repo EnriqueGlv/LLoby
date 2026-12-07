@@ -1,0 +1,114 @@
+<html>
+<head>
+    <title>Cluster Status</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="status.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header class="page-header">
+            <div>
+                <h1>LLoby Worker Status</h1>
+                <p class="subtitle">Live overview of workers and active requests</p>
+            </div>
+        </header>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Worker</th>
+                        <th>Status</th>
+                        <th>Model</th>
+                        <th>Job ID</th>
+                        <th>Timeout</th>
+                        <th>Requests / Max</th>
+                        <th>Users / requests</th>
+                    </tr>
+                </thead>
+                <tbody id="workers-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = new URL('.', window.location.href);
+
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return String(text).replace(/[&<>"']/g, function(m) { return map[m]; });
+        }
+
+        function formatDuration(seconds) {
+            return `${Math.max(0, Number(seconds) || 0).toFixed(0)}s`;
+        }
+
+        function renderWorkerRequests(worker, openWorkers) {
+            if (!Array.isArray(worker.requests)) {
+                return '<span class="empty-users">—</span>';
+            }
+
+            const users = [...new Set(worker.requests.map(request => request.user))];
+            const userSummary = users.length
+                ? users.map(user => `<span class="user-chip">${escapeHtml(user)}</span>`).join('')
+                : '<span class="empty-users">No active users</span>';
+            const requestDetails = worker.requests.length
+                ? worker.requests.map(request => `
+                    <div class="request-item">
+                        <span class="request-user">${escapeHtml(request.user)}</span>
+                        <span class="request-path">${escapeHtml(request.path)}</span>
+                        <span class="request-duration">${formatDuration(request.duration_seconds)}</span>
+                    </div>
+                `).join('')
+                : '<div class="empty-requests">No active requests</div>';
+            const open = openWorkers.has(worker.node) ? 'open' : '';
+
+            return `
+                <details class="worker-details" data-worker="${escapeHtml(worker.node)}" ${open}>
+                    <summary>
+                        <span class="user-list">${userSummary}</span>
+                        <span class="chevron" aria-hidden="true">⌄</span>
+                    </summary>
+                    <div class="request-list">${requestDetails}</div>
+                </details>
+            `;
+        }
+
+        async function refreshStatus() {
+            const response = await fetch(
+                  new URL('status/json', API_BASE_URL)
+            );
+            const workers = await response.json();
+
+            const tbody = document.getElementById('workers-body');
+            const openWorkers = new Set(
+                [...tbody.querySelectorAll('details[open]')]
+                    .map(details => details.dataset.worker)
+            );
+
+            tbody.innerHTML = workers.map(w => `
+                <tr>
+                    <td class="node-name">${escapeHtml(w.node)}</td>
+                    <td><span class="status status-${escapeHtml(w.status.toLowerCase())}">${escapeHtml(w.status)}</span></td>
+                    <td>${escapeHtml(w.model)}</td>
+                    <td>${escapeHtml(w.jobid)}</td>
+                    <td>${escapeHtml(w.timeout)}</td>
+                    <td>${escapeHtml(w.concu)}/${escapeHtml(w.maxreqs)}</td>
+                    <td>${renderWorkerRequests(w, openWorkers)}</td>
+                </tr>
+            `).join('');
+        }
+
+        refreshStatus();
+
+        // refresh every second
+        setInterval(refreshStatus, 1000);
+    </script>
+</body>
+</html>
